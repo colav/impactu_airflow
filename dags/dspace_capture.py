@@ -14,6 +14,7 @@ from typing import Any
 from airflow import DAG
 from airflow.providers.mongo.hooks.mongo import MongoHook
 from airflow.providers.standard.operators.python import PythonOperator
+from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
 
 from config.notifications import completion_callbacks
 
@@ -790,6 +791,7 @@ with DAG(
     **completion_callbacks(),
 ) as dag:
     endpoints = load_config()
+    harvest_tasks = []
 
     for name, cfg in endpoints.items():
         if not cfg.get("enabled", False):
@@ -820,6 +822,7 @@ with DAG(
         )
 
         create_task >> harvest_task
+        harvest_tasks.append(harvest_task)
 
         # Extra formats run after the main harvest so a repository never gets two
         # concurrent harvesters (each one applies its own rate limit).
@@ -841,3 +844,15 @@ with DAG(
                 op_kwargs=format_kwargs,
             )
             harvest_task >> sync_task >> format_task
+
+    # Copy oxomoc_colombia to production once every main-format harvest has finished,
+    # failed ones included: blocked repositories fail every run. The target DAG refuses
+    # to copy when a repository would lose records. Extra formats live in another database.
+    trigger_production = TriggerDagRunOperator(
+        task_id="trigger_load_oxomoc_colombia_production",
+        trigger_dag_id="load_oxomoc_colombia_production",
+        wait_for_completion=False,
+        trigger_rule="all_done",
+        retries=0,
+    )
+    harvest_tasks >> trigger_production
