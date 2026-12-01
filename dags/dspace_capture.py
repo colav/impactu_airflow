@@ -397,7 +397,11 @@ def merge_listed_identifiers(
 
 
 def refresh_repository_identity(db: Any, endpoint_name: str, oai_client: Any) -> None:
-    """Store the repository's Identify response as its single identity document."""
+    """Store the repository's Identify response as its single identity document.
+
+    The document keeps its ``_id``: a new one on every run changed the collection's
+    ``dbHash``, so load_oxomoc_colombia_production copied every identity each time.
+    """
     identity = oai_client.identify()
     info = {
         "repository_name": identity.repositoryName(),
@@ -408,8 +412,12 @@ def refresh_repository_identity(db: Any, endpoint_name: str, oai_client: Any) ->
         "granularity": identity.granularity(),
     }
     collection = db[f"{endpoint_name}_identity"]
-    collection.delete_many({})
-    collection.insert_one(info)
+    current = collection.find_one({}, {"_id": 1})
+    if current is None:
+        collection.insert_one(info)
+        return
+    collection.replace_one({"_id": current["_id"]}, info)
+    collection.delete_many({"_id": {"$ne": current["_id"]}})
 
 
 OUTPUT_KINDS = ("records", "invalid")

@@ -578,3 +578,45 @@ def test_create_checkpoint_keeps_identity_and_progress_when_listing_fails(monkey
     assert identity["ror"] == endpoints["dspace_umanizales"]["ror"]
     assert db.dspace_umanizales_identity.count_documents({}) == 1
     assert db.dspace_umanizales_identifiers.count_documents({"downloaded": False}) == 1
+
+
+def test_refresh_repository_identity_keeps_one_document_and_its_id():
+    from dags.dspace_capture import persist_repository_identity, refresh_repository_identity
+
+    class FakeIdentity:
+        def repositoryName(self) -> str:  # noqa: N802
+            return "SIE - CAR"
+
+        def adminEmails(self) -> list[str]:  # noqa: N802
+            return []
+
+        def baseURL(self) -> str:  # noqa: N802
+            return "https://sie.car.gov.co/server/oai/request"
+
+        def protocolVersion(self) -> str:  # noqa: N802
+            return "2.0"
+
+        def earliestDatestamp(self) -> None:  # noqa: N802
+            return None
+
+        def granularity(self) -> str:
+            return "YYYY-MM-DDThh:mm:ssZ"
+
+    class FakeClient:
+        def identify(self) -> FakeIdentity:
+            return FakeIdentity()
+
+    client: Any = mongomock.MongoClient()
+    db = client.oxomoc_colombia
+    db.dspace_car_identity.insert_many([{"repository_name": "old"}, {"repository_name": "dup"}])
+    first_id = db.dspace_car_identity.find_one()["_id"]
+
+    snapshots = []
+    for _ in range(2):
+        refresh_repository_identity(db, "dspace_car", FakeClient())
+        persist_repository_identity(client, "oxomoc_colombia", "dspace_car", {"ror": ""})
+        snapshots.append(list(db.dspace_car_identity.find()))
+
+    assert len(snapshots[0]) == 1 and snapshots[0] == snapshots[1]
+    assert snapshots[1][0]["_id"] == first_id
+    assert snapshots[1][0]["repository_name"] == "SIE - CAR"
