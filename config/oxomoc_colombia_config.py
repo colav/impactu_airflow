@@ -513,6 +513,8 @@ endpoints["dspace_umanizales"]["url"] = "https://ridum.umanizales.edu.co/server/
 endpoints["dspace_umanizales"]["metadataPrefix"] = "dim"
 endpoints["dspace_umanizales"]["extra_formats"] = ["xoai"]
 endpoints["dspace_umanizales"]["rate_limit"] = {"calls": 2, "secs": 1}
+# The listing hits HTTP 429 after ~10 unthrottled pages; one page every 2 s.
+endpoints["dspace_umanizales"]["list_rate_limit"] = {"calls": 1, "secs": 2}
 endpoints["dspace_umanizales"]["checkpoint"] = {}
 endpoints["dspace_umanizales"]["checkpoint"]["enabled"] = True
 endpoints["dspace_umanizales"]["checkpoint"]["selective"] = False
