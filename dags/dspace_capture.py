@@ -135,7 +135,7 @@ def set_oai_user_agent(user_agent: str = USER_AGENT) -> None:
 
     pyoai hardcodes the "pyoai" User-Agent and only waits on HTTP 503.
     """
-    from oaipmh import client as oai_client  # type: ignore[import-untyped]
+    from oaipmh import client as oai_client  # type: ignore[import-not-found,import-untyped]
 
     current = oai_client.retrieveFromUrlWaiting
     if getattr(current, "_colav_user_agent", None) == user_agent:
@@ -240,7 +240,7 @@ def preflight_endpoint(url: str, metadata_prefix: str) -> None:
     while nothing was harvested.
     """
     ensure_oxomoc_import()
-    from oaipmh.client import Client  # type: ignore[import-untyped]
+    from oaipmh.client import Client  # type: ignore[import-not-found,import-untyped]
 
     client = Client(url, force_http_get=True)
     try:
@@ -710,7 +710,7 @@ def create_checkpoint(
     paced with the optional ``list_rate_limit`` of the endpoint and waits on HTTP 429.
     """
     ensure_oxomoc_import()
-    from oaipmh.client import Client  # type: ignore[import-untyped]
+    from oaipmh.client import Client  # type: ignore[import-not-found,import-untyped]
     from pymongo import MongoClient
 
     mongodb_uri, mongo_db = resolve_mongo(mongo_conn_id, mongodb_uri, mongo_db)
